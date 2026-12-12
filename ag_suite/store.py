@@ -35,6 +35,8 @@ DEFAULT_USER_SETTINGS = {
     "customImportedFonts": [],
     "rtl": {
         "enabled": True,
+        "isRTL": True,
+        "forceRTL": True,
         "align": "right",
         "direction": "rtl",
         "font": "Vazirmatn",

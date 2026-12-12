@@ -514,6 +514,17 @@ def test_daemon_low_cpu_cdp_filter_and_recovery_guards():
     with mock.patch.object(chatgpt_cdp_daemon, "expected_codex_executable", side_effect=AssertionError("should not probe closed port")):
         assert chatgpt_cdp_daemon.is_owned_codex_port(59997) is False
 
+    assert store.DEFAULT_USER_SETTINGS["fontFa"] == "Vazirmatn"
+    assert store.DEFAULT_USER_SETTINGS["rtl"]["isRTL"] is True
+    assert store.DEFAULT_USER_SETTINGS["rtl"]["forceRTL"] is True
+    with tempfile.TemporaryDirectory() as td:
+        lnk_ok = Path(td) / "ok.lnk"
+        lnk_ok.write_bytes(b"LNK" + "--remote-debugging-port=0".encode("utf-16le"))
+        lnk_bad = Path(td) / "bad.lnk"
+        lnk_bad.write_bytes(b"LNK plain shortcut")
+        assert sync_daemon._shortcut_has_cdp_flag(lnk_ok) is True
+        assert sync_daemon._shortcut_has_cdp_flag(lnk_bad) is False
+
 
 def test_ls_234_sidecar_csrf_discovery_and_doctor_no_cdp_flag():
     class FakeAddr:

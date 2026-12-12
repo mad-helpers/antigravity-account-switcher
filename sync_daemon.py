@@ -1201,6 +1201,80 @@ def start_optional_theme_service(config_path=None) -> None:
     log("[THEME] Passive Codex theme service enabled; automatic app relaunch is disabled.")
 
 
+def _shortcut_has_cdp_flag(lnk_path: Path) -> bool:
+    """Fast byte check for --remote-debugging-port in a Windows .lnk without spawning PowerShell."""
+    try:
+        raw = lnk_path.read_bytes()
+    except OSError:
+        return True
+    return (
+        b"--remote-debugging-port" in raw
+        or "--remote-debugging-port".encode("utf-16le") in raw
+    )
+
+
+def ensure_antigravity_shortcuts() -> int:
+    """Repair Windows Antigravity shortcuts if an app update overwrote --remote-debugging-port=0."""
+    if os.name != "nt":
+        return 0
+    try:
+        paths = vault.get_platform_paths()
+        launch_vbs = paths["bin_dir"] / "Launch-Antigravity.vbs"
+        if not launch_vbs.is_file():
+            return 0
+        appdata = Path(os.environ.get("APPDATA", ""))
+        userprofile = Path(os.environ.get("USERPROFILE", ""))
+        candidates: list[Path] = []
+        for p in (
+            userprofile / "Desktop" / "Antigravity.lnk",
+            appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Antigravity.lnk",
+            appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Antigravity" / "Antigravity.lnk",
+        ):
+            if p.is_file():
+                candidates.append(p)
+        taskbar_dir = appdata / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar"
+        if taskbar_dir.is_dir():
+            for p in taskbar_dir.glob("*Antigravity*.lnk"):
+                if "switcher" not in p.name.lower() and p.is_file():
+                    candidates.append(p)
+        stale = [p for p in candidates if not _shortcut_has_cdp_flag(p)]
+        if not stale:
+            return 0
+
+        exe_candidates = [
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "antigravity" / "Antigravity.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Antigravity" / "Antigravity.exe",
+        ]
+        agy_exe = next((p for p in exe_candidates if p.is_file()), None)
+        if not agy_exe:
+            return 0
+
+        ps_lines = [
+            "$wsh = New-Object -ComObject WScript.Shell",
+            f"$vbs = '{str(launch_vbs).replace(chr(39), chr(39)*2)}'",
+            f"$exe = '{str(agy_exe).replace(chr(39), chr(39)*2)}'",
+            f"$wd  = '{str(agy_exe.parent).replace(chr(39), chr(39)*2)}'",
+        ]
+        for lnk in stale:
+            esc = str(lnk).replace("'", "''")
+            ps_lines.append(
+                f"$sc = $wsh.CreateShortcut('{esc}'); $sc.TargetPath = 'wscript.exe'; "
+                f"$sc.Arguments = '\"' + $vbs + '\" --remote-debugging-port=0'; "
+                f"$sc.WorkingDirectory = $wd; $sc.IconLocation = $exe + ',0'; $sc.Save()"
+            )
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "; ".join(ps_lines)],
+            capture_output=True,
+            timeout=10,
+            creationflags=flags,
+        )
+        log(f"[SHORTCUTS] Repaired {len(stale)} Antigravity shortcut(s) with --remote-debugging-port=0.")
+        return len(stale)
+    except Exception:
+        return 0
+
+
 def daemon_loop() -> None:
     os.environ.pop("ELECTRON_RUN_AS_NODE", None)
     owner_lock = acquire_daemon_lock()
@@ -1215,6 +1289,7 @@ def daemon_loop() -> None:
     server.register_eval_hook(_eval_all_instances)
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [INFO] Quota Monitor active; automatic application restarts disabled.", flush=True)
+    ensure_antigravity_shortcuts()
     start_optional_theme_service()
 
     threading.Thread(target=start_http_server, daemon=True).start()
@@ -1264,6 +1339,7 @@ def daemon_loop() -> None:
         if now - last_heartbeat_time >= 900:
             last_heartbeat_time = now
             try:
+                ensure_antigravity_shortcuts()
                 refresh_all_accounts_tokens()
                 sync_quota_once(force=False)
                 print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [HEARTBEAT] Passive quota heartbeat and account tokens refreshed.", flush=True)

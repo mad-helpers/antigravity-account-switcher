@@ -328,10 +328,18 @@ End If
 
         if ($antigravityExe) {
             $agyWorkingDir = Split-Path -Parent $antigravityExe
-            foreach ($agyLnkPath in @(
-                (Join-Path $Desktop "Antigravity.lnk"),
-                (Join-Path $StartMenu "Antigravity.lnk")
-            )) {
+            $agyTargets = [System.Collections.Generic.List[string]]::new()
+            $agyTargets.Add((Join-Path $Desktop "Antigravity.lnk"))
+            $agyTargets.Add((Join-Path $StartMenu "Antigravity.lnk"))
+            $startSubLnk = Join-Path $StartMenu "Antigravity\Antigravity.lnk"
+            if (Test-Path $startSubLnk) { $agyTargets.Add($startSubLnk) }
+            $taskbarDir = Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+            if (Test-Path $taskbarDir) {
+                Get-ChildItem $taskbarDir -Filter "*Antigravity*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
+                    if ($_.Name -notlike "*Switcher*") { $agyTargets.Add($_.FullName) }
+                }
+            }
+            foreach ($agyLnkPath in $agyTargets) {
                 try {
                     $sc = $wsh.CreateShortcut($agyLnkPath)
                     $sc.TargetPath = "wscript.exe"
@@ -342,7 +350,7 @@ End If
                     $sc.Save()
                 } catch {}
             }
-            Write-Host "[OK] Updated Antigravity shortcuts with Launch-Antigravity.vbs (--remote-debugging-port=0)." -ForegroundColor Green
+            Write-Host "[OK] Updated Antigravity shortcuts (Desktop/Start/Taskbar) with --remote-debugging-port=0." -ForegroundColor Green
         }
 
         # ----------------------------------------------------------------------
