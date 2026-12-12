@@ -843,7 +843,7 @@ async def cdp_instance_worker(instance_id, port, default_account) -> None:
         if not targets:
             return
         ls_port, _ = await asyncio.to_thread(quota.discover_language_server, instance_id, True)
-        page = cdp.select_workbench_target(targets, ls_port=ls_port)
+        page = cdp.select_workbench_target(targets, ls_port=ls_port) or cdp.select_workbench_target(targets)
         if not page or not page.get("webSocketDebuggerUrl"):
             return
 
@@ -901,6 +901,9 @@ async def cdp_instance_worker(instance_id, port, default_account) -> None:
                         cur_wb = [
                             t for t in (cur_targets or [])
                             if cdp.is_antigravity_workbench_target(t, ls_port=ls_port)
+                        ] or [
+                            t for t in (cur_targets or [])
+                            if cdp.is_antigravity_workbench_target(t)
                         ]
                         if cur_wb and page_id and not any(t.get("id") == page_id for t in cur_wb):
                             log(f"[CDP] [{instance_id}] Workbench page replaced; reconnecting to new target.")

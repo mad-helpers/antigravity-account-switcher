@@ -174,7 +174,7 @@ def _discover_ls_via_cdp(instance_id: str | None) -> tuple[int | None, str | Non
             is_wb = cdp.is_antigravity_workbench_target(t)
             is_local_sub = (
                 t_type in ("page", "iframe", "webview")
-                and re.match(r"^https://(?:127\.0\.0\.1|localhost):(\d+)(/.*)?$", url, re.I) is not None
+                and re.match(r"^https?://(?:127\.0\.0\.1|localhost):(\d+)(/.*)?$", url, re.I) is not None
                 and not urllib.parse.urlparse(url).path.lower().startswith(("/sidecar", "/oauth2callback"))
             )
             if not (is_wb or is_local_sub):

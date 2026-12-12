@@ -1,7 +1,8 @@
   if (
     typeof location !== 'undefined' &&
     (
-      !/^(https:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|vscode-file:\/\/)/.test(location.href) ||
+      !/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|vscode-file:\/\/)/.test(location.href) ||
+      ['39281', '39285', '8780'].includes(String(location.port || '')) ||
       (location.pathname || '').startsWith('/sidecar') ||
       (typeof window !== 'undefined' && window.top !== window.self)
     )

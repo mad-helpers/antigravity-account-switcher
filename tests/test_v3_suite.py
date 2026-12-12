@@ -189,13 +189,22 @@ def test_ag_suite_cdp_and_quota_6_pools():
         "url": "https://127.0.0.1:39281/",
         "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/5",
     }
+    wb_http = {
+        "type": "page",
+        "title": "Workspace - Antigravity",
+        "url": "http://127.0.0.1:50111/c/test-conv?project=test-proj",
+        "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/6",
+    }
     assert cdp.is_antigravity_workbench_target(wb_vs) is True
     assert cdp.is_antigravity_workbench_target(wb_https, ls_port=51234) is True
     assert cdp.is_antigravity_workbench_target(wb_https, ls_port=59999) is False
+    assert cdp.is_antigravity_workbench_target(wb_http) is True
+    assert cdp.is_antigravity_workbench_target(wb_http, ls_port=50111) is True
     assert cdp.is_antigravity_workbench_target(ext_web) is False
     assert cdp.is_antigravity_workbench_target(sidecar_t) is False
     assert cdp.is_antigravity_workbench_target(daemon_t) is False
     assert cdp.select_workbench_target([ext_web, sidecar_t, wb_vs]) == wb_vs
+    assert cdp.select_workbench_target([ext_web, sidecar_t, wb_http]) == wb_http
 
     groups = [
         {

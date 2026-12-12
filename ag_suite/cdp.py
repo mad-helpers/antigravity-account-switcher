@@ -22,7 +22,8 @@ _STALE_PORTFILE_CACHE: dict[str, tuple[int, float]] = {}
 _STALE_PORTFILE_TTL = 30.0
 
 _WS_PAGE_RE = re.compile(r"^wss?://(127\.0\.0\.1|localhost):\d+/devtools/page/", re.I)
-_LOOPBACK_HTTPS_RE = re.compile(r"^https://(?:127\.0\.0\.1|localhost):(\d+)(/.*)?$", re.I)
+_LOOPBACK_WEB_RE = re.compile(r"^https?://(?:127\.0\.0\.1|localhost):(\d+)(/.*)?$", re.I)
+_LOOPBACK_HTTPS_RE = _LOOPBACK_WEB_RE
 _TRUSTED_ORIGIN_RE = re.compile(
     r"^(?:vscode-file://[A-Za-z0-9._-]+|https?://(?:127\.0\.0\.1|localhost)(?::\d+)?)$",
     re.I,
@@ -82,6 +83,9 @@ def select_workbench_target(targets: list[dict], ls_port: int | None = None) -> 
         return None
     for t in candidates:
         if str(t.get("url") or "").startswith("vscode-file://"):
+            return t
+    for t in candidates:
+        if "antigravity" in str(t.get("title") or "").lower():
             return t
     return candidates[0]
 
